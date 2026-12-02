@@ -1,0 +1,97 @@
+# HASIL UJI INTEGRITAS — 2026-12-02 07:30:01 UTC
+# Data dengan event_id 'uji...' adalah DATA UJI BERLABEL, bukan data USGS.
+
+=== UJI 1: Penyimpanan versi (revisi berlabel) ===
+
+$ python collector/kolektor.py uji data/uji/uji_revisi_1.geojson data/uji/uji_revisi_2.geojson data/uji/uji_revisi_3.geojson --jeda 0.3 --catatan UJI 1 revisi berlabel
+   2026-12-02T14:30:01+0700 INFO    SESI 2 dimulai | mode=UJI (DATA UJI BERLABEL) | 3 berkas x 1 ulangan | log=uji_20261202T073001Z.log
+   2026-12-02T14:30:01+0700 INFO    [UJI ulangan 1] uji_revisi_1.geojson | poll#4 status=ok fitur=5 baru=5 duplikat=0 ditolak=0
+   2026-12-02T14:30:02+0700 INFO    [UJI ulangan 1] uji_revisi_2.geojson | poll#5 status=ok fitur=5 baru=2 duplikat=3 ditolak=0
+   2026-12-02T14:30:02+0700 INFO    [UJI ulangan 1] uji_revisi_3.geojson | poll#6 status=ok fitur=5 baru=2 duplikat=3 ditolak=0
+   2026-12-02T14:30:02+0700 INFO    SESI 2 selesai. Lihat: SELECT * FROM ringkasan_sesi(2);
+
+## Riwayat revisi magnitudo data uji (Q3)
+-- SELECT event_id, versi_ke, waktu_revisi, mag, mag_sebelumnya, selisih, status FROM q3_riwayat_magnitudo(NULL) WHERE event_id LIKE 'uji%'
+event_id | versi_ke | waktu_revisi              | mag  | mag_sebelumnya | selisih | status   
+---------+----------+---------------------------+------+----------------+---------+----------
+uji0001  | 1        | 2026-12-02 13:22:01+07:00 | 4.20 |                |         | automatic
+uji0001  | 2        | 2026-12-02 13:38:01+07:00 | 4.60 | 4.20           | 0.40    | automatic
+uji0001  | 3        | 2026-12-02 14:13:01+07:00 | 4.50 | 4.60           | -0.10   | reviewed 
+uji0002  | 1        | 2026-12-02 11:56:01+07:00 | 5.10 |                |         | automatic
+uji0002  | 2        | 2026-12-02 13:00:01+07:00 | 5.10 | 5.10           | 0.00    | reviewed 
+uji0004  | 1        | 2026-12-02 14:07:01+07:00 | 2.60 |                |         | automatic
+uji0004  | 2        | 2026-12-02 14:16:01+07:00 | 2.90 | 2.60           | 0.30    | automatic
+(7 baris)
+
+## Ringkasan sesi uji 1
+-- SELECT * FROM ringkasan_sesi(%s)
+sesi_id | mode | mulai                            | selesai                          | durasi_menit | jumlah_polling | polling_ok | polling_gagal | fitur_diterima | versi_baru | duplikat | ditolak | kejadian_unik_baru | jeda_maks_detik
+--------+------+----------------------------------+----------------------------------+--------------+----------------+------------+---------------+----------------+------------+----------+---------+--------------------+----------------
+2       | uji  | 2026-12-02 14:30:01.723364+07:00 | 2026-12-02 14:30:02.690838+07:00 | 0.0          | 3              | 3          | 0             | 15             | 9          | 6        | 0       | 5                  | 0.3            
+(1 baris)
+
+=== UJI 2: Pengiriman ulang payload yang sama (duplikasi) ===
+
+$ python collector/kolektor.py uji data/uji/uji_revisi_3.geojson --ulang 2 --jeda 0.3 --catatan UJI 2 duplikasi
+   2026-12-02T14:30:03+0700 INFO    SESI 3 dimulai | mode=UJI (DATA UJI BERLABEL) | 1 berkas x 2 ulangan | log=uji_20261202T073003Z.log
+   2026-12-02T14:30:03+0700 INFO    [UJI ulangan 1] uji_revisi_3.geojson | poll#7 status=ok fitur=5 baru=0 duplikat=5 ditolak=0
+   2026-12-02T14:30:03+0700 INFO    [UJI ulangan 2] uji_revisi_3.geojson | poll#8 status=ok fitur=5 baru=0 duplikat=5 ditolak=0
+   2026-12-02T14:30:03+0700 INFO    SESI 3 selesai. Lihat: SELECT * FROM ringkasan_sesi(3);
+
+## Ringkasan sesi uji 2
+-- SELECT * FROM ringkasan_sesi(%s)
+sesi_id | mode | mulai                            | selesai                          | durasi_menit | jumlah_polling | polling_ok | polling_gagal | fitur_diterima | versi_baru | duplikat | ditolak | kejadian_unik_baru | jeda_maks_detik
+--------+------+----------------------------------+----------------------------------+--------------+----------------+------------+---------------+----------------+------------+----------+---------+--------------------+----------------
+3       | uji  | 2026-12-02 14:30:03.050473+07:00 | 2026-12-02 14:30:03.663937+07:00 | 0.0          | 2              | 2          | 0             | 10             | 0          | 10       | 0       | 0                  | 0.3            
+(1 baris)
+Jumlah versi sebelum = 266, sesudah = 266  ->  LULUS (tidak bertambah)
+
+=== UJI 3: Payload tidak valid ===
+
+$ python collector/kolektor.py uji data/uji/uji_tidak_valid.geojson data/uji/uji_bukan_geojson.geojson --jeda 0.3 --catatan UJI 3 payload tidak valid
+   2026-12-02T14:30:04+0700 INFO    SESI 4 dimulai | mode=UJI (DATA UJI BERLABEL) | 2 berkas x 1 ulangan | log=uji_20261202T073003Z.log
+   2026-12-02T14:30:04+0700 INFO    [UJI ulangan 1] uji_tidak_valid.geojson | poll#9 status=ok fitur=7 baru=0 duplikat=1 ditolak=6
+   2026-12-02T14:30:04+0700 INFO    [UJI ulangan 1] uji_bukan_geojson.geojson | poll#10 status=tidak_valid fitur=0 baru=0 duplikat=0 ditolak=0 | payload tidak valid: Expecting value: line 1 column 1 (char 0)
+   2026-12-02T14:30:04+0700 INFO    SESI 4 selesai. Lihat: SELECT * FROM ringkasan_sesi(4);
+
+## Payload ditolak beserta alasannya
+-- SELECT d.poll_id, d.event_id, d.alasan FROM payload_ditolak d JOIN polling p USING (poll_id) WHERE p.sesi_id = %s ORDER BY d.tolak_id
+poll_id | event_id | alasan                                                                                            
+--------+----------+---------------------------------------------------------------------------------------------------
+9       |          | id kejadian kosong                                                                                
+9       | uji0901  | melanggar kendala: new row for relation "versi_kejadian" violates check constraint "ck_ver_lat"   
+9       | uji0902  | mag bukan angka                                                                                   
+9       | uji0903  | coordinates tidak lengkap [lon, lat, depth]                                                       
+9       | uji0904  | melanggar kendala: new row for relation "versi_kejadian" violates check constraint "ck_ver_status"
+9       | uji0002  | konflik: kunci versi sama tetapi isi berbeda                                                      
+10      |          | payload tidak valid: Expecting value: line 1 column 1 (char 0)                                    
+(7 baris)
+
+## Status polling sesi uji 3
+-- SELECT poll_id, status, jumlah_fitur, jumlah_baru, jumlah_duplikat, jumlah_ditolak, pesan_galat FROM polling WHERE sesi_id = %s ORDER BY poll_id
+poll_id | status      | jumlah_fitur | jumlah_baru | jumlah_duplikat | jumlah_ditolak | pesan_galat                                                   
+--------+-------------+--------------+-------------+-----------------+----------------+---------------------------------------------------------------
+9       | ok          | 7            | 0           | 1               | 6              |                                                               
+10      | tidak_valid | 0            | 0           | 0               | 0              | payload tidak valid: Expecting value: line 1 column 1 (char 0)
+(2 baris)
+
+=== UJI 2b: Respons USGS ASLI yang sama dikirim ulang (mode replay) ===
+
+$ python collector/kolektor.py replay data\mentah\20261202T070759Z.geojson --jeda 0.5 --catatan UJI 2b kiriman pertama (memastikan data ada)
+   2026-12-02T14:30:05+0700 INFO    SESI 5 dimulai | mode=REPLAY (REPLAY rekaman) | 1 berkas x 1 ulangan | log=replay_20261202T073005Z.log
+   2026-12-02T14:30:05+0700 INFO    [REPLAY ulangan 1] 20261202T070759Z.geojson | poll#11 status=ok fitur=256 baru=0 duplikat=256 ditolak=0
+   2026-12-02T14:30:05+0700 INFO    SESI 5 selesai. Lihat: SELECT * FROM ringkasan_sesi(5);
+
+$ python collector/kolektor.py replay data\mentah\20261202T070759Z.geojson --ulang 2 --jeda 0.5 --catatan UJI 2b duplikasi respons asli
+   2026-12-02T14:30:06+0700 INFO    SESI 6 dimulai | mode=REPLAY (REPLAY rekaman) | 1 berkas x 2 ulangan | log=replay_20261202T073006Z.log
+   2026-12-02T14:30:06+0700 INFO    [REPLAY ulangan 1] 20261202T070759Z.geojson | poll#12 status=ok fitur=256 baru=0 duplikat=256 ditolak=0
+   2026-12-02T14:30:06+0700 INFO    [REPLAY ulangan 2] 20261202T070759Z.geojson | poll#13 status=ok fitur=256 baru=0 duplikat=256 ditolak=0
+   2026-12-02T14:30:07+0700 INFO    SESI 6 selesai. Lihat: SELECT * FROM ringkasan_sesi(6);
+
+## Ringkasan sesi uji 2b
+-- SELECT * FROM ringkasan_sesi(%s)
+sesi_id | mode   | mulai                            | selesai                          | durasi_menit | jumlah_polling | polling_ok | polling_gagal | fitur_diterima | versi_baru | duplikat | ditolak | kejadian_unik_baru | jeda_maks_detik
+--------+--------+----------------------------------+----------------------------------+--------------+----------------+------------+---------------+----------------+------------+----------+---------+--------------------+----------------
+6       | replay | 2026-12-02 14:30:06.053729+07:00 | 2026-12-02 14:30:07.147703+07:00 | 0.0          | 2              | 2          | 0             | 512            | 0          | 512      | 0       | 0                  | 0.6            
+(1 baris)
+Jumlah versi sebelum = 266, sesudah = 266  ->  LULUS (tidak bertambah)

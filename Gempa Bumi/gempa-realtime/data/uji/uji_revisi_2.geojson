@@ -1,0 +1,131 @@
+{
+ "type": "FeatureCollection",
+ "metadata": {
+  "generated": 1796196001000,
+  "title": "DATA UJI BERLABEL - bukan data USGS",
+  "status": 200,
+  "count": 5
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "id": "uji0001",
+   "properties": {
+    "mag": 4.6,
+    "place": "Uji: Selatan Yogyakarta",
+    "time": 1796192281000,
+    "updated": 1796193481000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0001",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 4.6 - Uji: Selatan Yogyakarta"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.42,
+     -8.31,
+     28.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0002",
+   "properties": {
+    "mag": 5.1,
+    "place": "Uji: Laut Maluku",
+    "time": 1796187001000,
+    "updated": 1796187361000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0002",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 5.1 - Uji: Laut Maluku"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     125.1,
+     1.85,
+     120.5
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0003",
+   "properties": {
+    "mag": 4.8,
+    "place": "Uji: Laut Flores (dalam)",
+    "time": 1796185501000,
+    "updated": 1796186041000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0003",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 4.8 - Uji: Laut Flores (dalam)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     121.3,
+     -7.1,
+     560.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0004",
+   "properties": {
+    "mag": 2.9,
+    "place": "Uji: Hawaii",
+    "time": 1796195101000,
+    "updated": 1796195761000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0004",
+    "type": "earthquake",
+    "magType": "md",
+    "title": "M 2.9 - Uji: Hawaii"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -155.28,
+     19.4,
+     2.1
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0005",
+   "properties": {
+    "mag": 1.9,
+    "place": "Uji: California (ledakan tambang)",
+    "time": 1796175601000,
+    "updated": 1796175781000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0005",
+    "type": "quarry blast",
+    "magType": "ml",
+    "title": "M 1.9 - Uji: California (ledakan tambang)"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -117.6,
+     35.7,
+     8.0
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="30">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemantauan Gempa — USGS → PostgreSQL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* =========================================================
+     PALET "ALAM"
+     hutan · lumut · sage · pasir · oker · terakota · tanah · langit · batu
+     ========================================================= */
+  :root {
+    --hutan:#2f5d50;  --hutan-rgb:47,93,80;
+    --lumut:#4f7d5c;  --lumut-rgb:79,125,92;
+    --sage:#8fb996;   --sage-rgb:143,185,150;
+    --pasir:#e9d8a6;  --pasir-rgb:233,216,166;
+    --oker:#c9922e;   --oker-rgb:201,146,46;
+    --terakota:#c0603a; --terakota-rgb:192,96,58;
+    --tanah:#8a5a3c;  --tanah-rgb:138,90,60;
+    --langit:#4f8fb3; --langit-rgb:79,143,179;
+    --batu:#6f7d77;   --batu-rgb:111,125,119;
+    --bata:#a8322a;   --bata-rgb:168,50,42;
+
+    --ink:#1f3530; --mut:#5c6f67; --line:rgba(47,93,80,.14);
+    --kaca:rgba(255,255,255,.42); --kaca-tepi:rgba(255,255,255,.7);
+
+    --hijau:var(--lumut); --kuning:var(--oker); --merah:var(--bata); --abu:var(--batu);
+    --dangkal:var(--langit); --menengah:var(--oker); --dalam:var(--tanah);
+
+    --font:"Outfit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+  }
+  * { box-sizing:border-box }
+  html,body { margin:0 }
+  body {
+    font:14px/1.5 var(--font); color:var(--ink); min-height:100vh; overflow-x:hidden;
+    background:linear-gradient(180deg,#cfe2e2 0%,#e8e4d0 48%,#d3dcbf 100%) fixed;
+  }
+
+  /* ---------- Latar alam: cahaya lembut + bukit ---------- */
+  .alam { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden }
+  .alam i { position:absolute; border-radius:50%; filter:blur(80px); opacity:.5 }
+  .alam i:nth-child(1){ width:42vw; height:42vw; left:-8vw; top:-12vw; background:#9cc7b0; animation:apung1 26s ease-in-out infinite alternate }
+  .alam i:nth-child(2){ width:36vw; height:36vw; right:-10vw; top:0; background:#f0cf8a; animation:apung2 30s ease-in-out infinite alternate }
+  .alam i:nth-child(3){ width:34vw; height:34vw; left:30vw; top:35vh; background:#9fc3d6; opacity:.4; animation:apung1 34s ease-in-out infinite alternate-reverse }
+  .alam i:nth-child(4){ width:28vw; height:28vw; right:10vw; bottom:-6vw; background:#e3a383; opacity:.38; animation:apung2 28s ease-in-out infinite alternate-reverse }
+  @keyframes apung1 { to { transform:translate(10vw,8vh) scale(1.12) } }
+  @keyframes apung2 { to { transform:translate(-10vw,12vh) scale(.92) } }
+  .alam svg { position:absolute; left:0; bottom:0; width:100%; height:38vh }
+
+  .wrap { position:relative; z-index:1; max-width:1600px; margin:0 auto; padding:22px 26px 36px }
+
+  /* ---------- Efek kaca ---------- */
+  .kaca {
+    position:relative; border-radius:22px; padding:18px 20px;
+    background:linear-gradient(145deg,rgba(255,255,255,.58),rgba(255,255,255,.28));
+    border:1px solid var(--kaca-tepi);
+    backdrop-filter:blur(18px) saturate(160%); -webkit-backdrop-filter:blur(18px) saturate(160%);
+    box-shadow:0 12px 36px -12px rgba(31,53,48,.28), inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.25);
+  }
+  /* kilau kaca di pojok kiri atas */
+  .kaca::before { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(125deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 28%) }
+
+  /* ================= HERO ================= */
+  .hero { padding:0; overflow:hidden }
+  .hero-atas { display:flex; flex-wrap:wrap; gap:14px 24px; justify-content:space-between; align-items:flex-start; padding:20px 22px 0; position:relative; z-index:2 }
+  .brand { display:flex; align-items:center; gap:14px }
+  .logo { position:relative; width:50px; height:50px; display:grid; place-items:center; flex:none }
+  .logo .inti { width:14px; height:14px; border-radius:50%; background:var(--terakota); box-shadow:0 0 0 4px rgba(var(--terakota-rgb),.2) }
+  .logo .gel { position:absolute; inset:0; border-radius:50%; border:2px solid var(--terakota); opacity:0; animation:riak 2.4s ease-out infinite }
+  .logo .gel:nth-child(2){ border-color:var(--oker); animation-delay:.8s } .logo .gel:nth-child(3){ border-color:var(--lumut); animation-delay:1.6s }
+  @keyframes riak { 0%{ transform:scale(.2); opacity:.95 } 100%{ transform:scale(1.3); opacity:0 } }
+  h1 { font-size:26px; margin:0; font-weight:700; letter-spacing:-.4px; line-height:1.1; color:var(--hutan) }
+  h1 em { font-style:normal; color:var(--terakota) }
+  .sub { color:var(--mut); font-size:12.5px; margin-top:4px }
+  .badges { display:flex; flex-wrap:wrap; gap:8px; align-items:center }
+
+  .badge { display:inline-flex; align-items:center; gap:7px; padding:6px 13px; border-radius:999px; font-weight:600; font-size:11.5px; letter-spacing:.4px; white-space:nowrap;
+           border:1px solid rgba(255,255,255,.7); backdrop-filter:blur(6px) }
+  .badge::before { content:""; width:8px; height:8px; border-radius:50%; background:currentColor }
+  .hijau  { background:rgba(var(--lumut-rgb),.16); color:#2f6b4a }
+  .hijau::before { animation:kedip 1.6s ease-in-out infinite; box-shadow:0 0 0 3px rgba(var(--lumut-rgb),.25) }
+  .kuning { background:rgba(var(--oker-rgb),.2); color:#8a5f14 }
+  .merah  { background:rgba(var(--bata-rgb),.15); color:var(--bata) }
+  .merah::before { animation:kedip .7s ease-in-out infinite }
+  .abu    { background:rgba(var(--batu-rgb),.15); color:#4b5853 }
+  .mode   { background:rgba(var(--langit-rgb),.18); color:#2c6585 }
+  .mode.replay,.mode.uji { background:rgba(var(--oker-rgb),.24); color:#7d5410 }
+  @keyframes kedip { 50%{ opacity:.25 } }
+
+  .meta { display:flex; flex-wrap:wrap; gap:8px; padding:14px 22px 16px; position:relative; z-index:2 }
+  .chip { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border-radius:10px; font-size:12px; color:var(--mut);
+          background:rgba(255,255,255,.45); border:1px solid rgba(255,255,255,.75) }
+  .chip b { color:var(--ink); font-family:var(--mono); font-weight:600 }
+  .chip .track { width:64px; height:5px; border-radius:5px; background:rgba(var(--hutan-rgb),.12); overflow:hidden }
+  .chip .track i { display:block; height:100%; background:linear-gradient(90deg,var(--lumut),var(--oker)); transform-origin:left; animation:hitung 30s linear forwards }
+  @keyframes hitung { from{ transform:scaleX(1) } to{ transform:scaleX(0) } }
+
+  /* ---------- Pemandangan kota (SVG) ---------- */
+  .adegan { position:relative; aspect-ratio:1200/340; min-height:220px; margin:0 14px; border-radius:18px 18px 0 0; overflow:hidden; box-shadow:inset 0 0 0 1px rgba(255,255,255,.5) }
+  .adegan svg { position:absolute; inset:0; width:100%; height:100% }
+  /* siklus gempa 7 dtk: tenang → guncang → reda */
+  .gedung { transform-box:fill-box; transform-origin:50% 100%; animation:goyang 7s ease-in-out infinite }
+  @keyframes goyang {
+    0%,62%,100% { transform:none }
+    65% { transform:rotate(calc(-1.8deg * var(--kuat))) translateX(calc(-3px * var(--kuat))) }
+    68% { transform:rotate(calc(2.2deg * var(--kuat)))  translateX(calc(3px * var(--kuat))) }
+    71% { transform:rotate(calc(-1.6deg * var(--kuat))) }
+    74% { transform:rotate(calc(1.2deg * var(--kuat))) }
+    78% { transform:rotate(calc(-.8deg * var(--kuat))) }
+    83% { transform:rotate(calc(.4deg * var(--kuat))) }
+    88% { transform:none }
+  }
+  .tanah { animation:getar 7s linear infinite }
+  @keyframes getar {
+    0%,62%,90%,100% { transform:none }
+    64%{ transform:translate(-3px,1px) } 66%{ transform:translate(3px,-1px) } 68%{ transform:translate(-2px,1px) }
+    70%{ transform:translate(3px,0) } 73%{ transform:translate(-2px,-1px) } 77%{ transform:translate(1px,1px) } 82%{ transform:translate(-1px,0) }
+  }
+  .pohon { transform-box:fill-box; transform-origin:50% 100%; animation:ayun 5s ease-in-out infinite alternate }
+  @keyframes ayun { from{ transform:rotate(-1.2deg) } to{ transform:rotate(1.2deg) } }
+  .awan { animation:awan 60s linear infinite } .awan.lambat { animation-duration:90s }
+  @keyframes awan { from{ transform:translateX(-260px) } to{ transform:translateX(1300px) } }
+  .mobil { animation:jalan-mobil 13s linear infinite }
+  .mobil.balik { animation:jalan-balik 17s linear infinite }
+  @keyframes jalan-mobil { from{ transform:translateX(-80px) } to{ transform:translateX(1280px) } }
+  @keyframes jalan-balik { from{ transform:translateX(1280px) } to{ transform:translateX(-80px) } }
+  .lampu { animation:nyala 7s steps(1) infinite }
+  @keyframes nyala { 0%,64%{ opacity:1 } 66%{ opacity:.25 } 68%{ opacity:1 } 70%{ opacity:.35 } 73%,100%{ opacity:1 } }
+  .kedip-merah { animation:kedip 1.2s ease-in-out infinite }
+  .retak { stroke-dasharray:200; stroke-dashoffset:200; animation:retak 7s ease-out infinite }
+  @keyframes retak { 0%,60%{ stroke-dashoffset:200; opacity:0 } 63%{ opacity:1 } 72%{ stroke-dashoffset:0; opacity:1 } 92%{ stroke-dashoffset:0; opacity:.9 } 100%{ stroke-dashoffset:0; opacity:0 } }
+  .gelombang circle { transform-box:fill-box; transform-origin:center; fill:none; stroke-width:2.5; opacity:0; animation:gel 3.5s ease-out infinite }
+  .gelombang circle:nth-child(2){ animation-delay:.7s } .gelombang circle:nth-child(3){ animation-delay:1.4s }
+  .gelombang circle:nth-child(4){ animation-delay:2.1s } .gelombang circle:nth-child(5){ animation-delay:2.8s }
+  @keyframes gel { 0%{ transform:scale(.05); opacity:.95 } 100%{ transform:scale(1); opacity:0 } }
+  .pusat { animation:denyut 1.4s ease-in-out infinite; transform-box:fill-box; transform-origin:center }
+  @keyframes denyut { 50% { transform:scale(1.25) } }
+  .debu { animation:debu 7s ease-out infinite; transform-box:fill-box; transform-origin:50% 100% }
+  @keyframes debu { 0%,63%{ opacity:0; transform:scale(.3) } 70%{ opacity:.55 } 95%,100%{ opacity:0; transform:scale(1.4) translateY(-6px) } }
+
+  /* ---------- Seismograf (kertas rekam) ---------- */
+  .seismo { position:relative; height:110px; margin:0 14px; border-radius:0 0 18px 18px; overflow:hidden;
+            background:linear-gradient(180deg,#fbf6e8,#f3ead2); box-shadow:inset 0 0 0 1px rgba(255,255,255,.6), inset 0 8px 14px -10px rgba(60,40,10,.35) }
+  .seismo canvas { position:absolute; inset:0; width:100%; height:100% }
+  .seismo .label { position:absolute; left:16px; top:9px; z-index:2; font-size:10.5px; letter-spacing:1.6px; text-transform:uppercase; color:#7a6a48 }
+  .seismo .label b { font-family:var(--mono); font-size:13px; color:var(--terakota) }
+  .seismo .rec { position:absolute; right:16px; top:9px; z-index:2; font:700 11px var(--mono); color:var(--bata); display:flex; align-items:center; gap:6px }
+  .seismo .rec::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--bata); animation:kedip 1s infinite }
+
+  /* ---------- Ticker ---------- */
+  .ticker { display:flex; overflow:hidden; margin-top:12px; border-top:1px solid rgba(255,255,255,.6); background:rgba(255,255,255,.25);
+            mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent); -webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent) }
+  .ticker .isi { display:flex; gap:34px; padding:10px 34px 10px 0; white-space:nowrap; animation:jalan 50s linear infinite; flex:none }
+  .ticker:hover .isi { animation-play-state:paused }
+  .ticker span { font-size:12.5px; color:var(--mut); display:inline-flex; align-items:center; gap:8px }
+  @keyframes jalan { to { transform:translateX(-100%) } }
+
+  /* ================= GRID KONTEN ================= */
+  main { display:grid; gap:20px; margin-top:20px; grid-template-columns:repeat(auto-fit,minmax(min(540px,100%),1fr)) }
+  main > section { overflow:auto; animation:muncul .7s cubic-bezier(.2,.7,.2,1) both }
+  main > section:nth-child(1){ --c:var(--hutan-rgb);    animation-delay:.05s }
+  main > section:nth-child(2){ --c:var(--terakota-rgb); animation-delay:.12s }
+  main > section:nth-child(3){ --c:var(--langit-rgb);   animation-delay:.19s }
+  main > section:nth-child(4){ --c:var(--tanah-rgb);    animation-delay:.26s }
+  main > section:nth-child(5){ --c:var(--lumut-rgb);    animation-delay:.33s }
+  main > section:nth-child(6){ --c:var(--bata-rgb);     animation-delay:.40s }
+  @keyframes muncul { from{ opacity:0; transform:translateY(18px) } to{ opacity:1; transform:none } }
+  body.gempa-besar main { animation:guncang-halaman .9s ease-in-out .6s 1 }
+  @keyframes guncang-halaman { 10%,50%,90%{ transform:translateX(-4px) } 30%,70%{ transform:translateX(4px) } }
+
+  h2 { position:relative; font-size:15.5px; margin:0 0 14px; font-weight:600; display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; color:var(--ink) }
+  h2 .tag { font:700 11px var(--mono); padding:3px 10px; border-radius:8px; color:#fff; background:rgb(var(--c)); box-shadow:0 4px 10px -4px rgb(var(--c)) }
+  h2 small { color:var(--mut); font-weight:400; font-size:12px }
+  h3 { font-size:11.5px; margin:20px 0 8px; color:var(--mut); font-weight:600; text-transform:uppercase; letter-spacing:1.2px }
+  h3 small { text-transform:none; letter-spacing:0; font-weight:400 }
+
+  /* Tabel */
+  table { position:relative; border-collapse:separate; border-spacing:0; width:100%; font-size:13px }
+  th,td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); white-space:nowrap }
+  th { color:rgb(var(--c)); font-weight:600; font-size:10.5px; text-transform:uppercase; letter-spacing:1px; border-bottom:2px solid rgba(var(--c),.3) }
+  tr td { transition:background .2s }
+  tr:hover td { background:rgba(255,255,255,.5) }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; font-family:var(--mono) }
+  td.wrap { white-space:normal; min-width:240px }
+  .mut { color:var(--mut) }
+  a { color:#2c6585; text-decoration:none; font-weight:500 } a:hover { color:var(--terakota); text-decoration:underline }
+
+  /* KPI kaca berwarna */
+  .kpi { position:relative; display:grid; grid-template-columns:repeat(auto-fill,minmax(128px,1fr)); gap:12px; margin-bottom:14px }
+  .kpi div { position:relative; overflow:hidden; border-radius:16px; padding:13px 14px 12px;
+             background:linear-gradient(140deg,rgba(var(--k),.30),rgba(var(--k),.10)); border:1px solid rgba(255,255,255,.75);
+             box-shadow:inset 0 1px 0 rgba(255,255,255,.8), 0 8px 18px -12px rgba(var(--k),.9); transition:transform .25s }
+  .kpi div:hover { transform:translateY(-3px) }
+  .kpi div::after { content:""; position:absolute; right:-20px; bottom:-24px; width:70px; height:70px; border-radius:50%; border:2px solid rgba(var(--k),.3); box-shadow:0 0 0 10px rgba(var(--k),.07) }
+  .kpi b { display:block; font:700 25px var(--mono); letter-spacing:-.5px; color:rgb(var(--k)); filter:brightness(.8) }
+  .kpi span { font-size:11.5px; color:var(--mut) }
+  .kpi div:nth-child(1){ --k:var(--terakota-rgb) } .kpi div:nth-child(2){ --k:var(--lumut-rgb) } .kpi div:nth-child(3){ --k:var(--langit-rgb) }
+  .kpi div:nth-child(4){ --k:var(--hutan-rgb) }    .kpi div:nth-child(5){ --k:var(--batu-rgb) }  .kpi div:nth-child(6){ --k:var(--bata-rgb) }
+  .kpi div:nth-child(7){ --k:var(--oker-rgb) }
+  .total { position:relative; display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:12.5px }
+  .total span { padding:4px 10px; border-radius:8px; background:rgba(255,255,255,.5); border:1px solid rgba(255,255,255,.7) }
+  .total b { font-family:var(--mono); color:var(--terakota) }
+
+  /* Magnitudo */
+  .mag { display:inline-grid; place-items:center; min-width:46px; padding:3px 9px; border-radius:10px; font:700 13px var(--mono); position:relative; border:1px solid rgba(255,255,255,.6) }
+  .mag.m1 { background:#cfe3c8; color:#2f5d3c }
+  .mag.m2 { background:#f2dc9c; color:#7a5410 }
+  .mag.m3 { background:#eda77a; color:#6e2c10 }
+  .mag.m4 { background:var(--bata); color:#fff; animation:guncang 2.5s ease-in-out infinite }
+  .mag.m4::after { content:""; position:absolute; inset:-3px; border-radius:12px; border:2px solid var(--bata); animation:riak 1.8s ease-out infinite }
+  @keyframes guncang { 0%,78%,100%{ transform:none } 81%{ transform:translateX(-2px) rotate(-3deg) } 85%{ transform:translateX(2px) rotate(3deg) } 89%{ transform:translateX(-2px) } 93%{ transform:translateX(1px) } }
+  .mtype { color:var(--mut); font-size:11px; margin-left:5px }
+  .kls { display:inline-block; padding:2px 10px; border-radius:999px; font-size:11.5px; font-weight:600 }
+  .kls.dangkal  { color:#2c6585; background:rgba(var(--langit-rgb),.16) }
+  .kls.menengah { color:#7d5410; background:rgba(var(--oker-rgb),.2) }
+  .kls.dalam    { color:#6b3f22; background:rgba(var(--tanah-rgb),.2) }
+  .ver { display:inline-grid; place-items:center; min-width:28px; height:24px; border-radius:8px; font:600 12px var(--mono); color:#2c6585; background:rgba(var(--langit-rgb),.15) }
+
+  /* Sorotan gempa terkuat */
+  .sorot { position:relative; display:flex; align-items:center; gap:18px; padding:14px 16px; margin-bottom:14px; border-radius:16px;
+           background:linear-gradient(120deg,rgba(var(--terakota-rgb),.22),rgba(var(--oker-rgb),.14)); border:1px solid rgba(255,255,255,.7) }
+  .episentrum { position:relative; width:66px; height:66px; flex:none; display:grid; place-items:center }
+  .episentrum i { position:absolute; inset:0; border-radius:50%; border:2px solid var(--terakota); opacity:0; animation:riak 2.2s ease-out infinite }
+  .episentrum i:nth-child(2){ border-color:var(--oker); animation-delay:.55s } .episentrum i:nth-child(3){ border-color:var(--tanah); animation-delay:1.1s } .episentrum i:nth-child(4){ border-color:var(--lumut); animation-delay:1.65s }
+  .episentrum b { position:relative; z-index:1; font:700 17px var(--mono); color:#fff; width:46px; height:46px; border-radius:50%; display:grid; place-items:center;
+                  background:radial-gradient(circle at 35% 30%,#e0875a,var(--bata)); box-shadow:0 6px 18px -4px rgba(var(--bata-rgb),.7) }
+  .sorot .info { min-width:0 } .sorot .judul { font-weight:600; font-size:15px; white-space:normal } .sorot .ket { color:var(--mut); font-size:12px }
+
+  /* Bar Q2 */
+  .bar { display:flex; height:16px; min-width:4px; border-radius:8px; overflow:hidden; transform-origin:left; animation:tumbuh 1.1s cubic-bezier(.2,.7,.2,1) both; box-shadow:inset 0 1px 0 rgba(255,255,255,.5) }
+  .bar i { display:block; height:100% }
+  @keyframes tumbuh { from{ transform:scaleX(0) } to{ transform:scaleX(1) } }
+  .leg { position:relative; display:flex; flex-wrap:wrap; gap:6px 16px; margin-bottom:10px; font-size:12px }
+  .leg span { display:inline-flex; align-items:center; gap:6px }
+  .leg i { width:12px; height:12px; border-radius:4px }
+  .naik { color:var(--bata); font-weight:600 } .turun { color:var(--lumut); font-weight:600 }
+
+  /* Form */
+  form { position:relative; display:inline-flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; font-size:12.5px; color:var(--mut) }
+  input { width:92px; padding:7px 11px; border-radius:10px; border:1px solid rgba(255,255,255,.8); background:rgba(255,255,255,.55); color:var(--ink); font-family:var(--mono) }
+  input:focus { outline:none; border-color:var(--lumut); box-shadow:0 0 0 3px rgba(var(--lumut-rgb),.25) }
+  button { padding:7px 16px; border-radius:10px; border:0; cursor:pointer; font:600 12.5px var(--font); color:#fff;
+           background:linear-gradient(135deg,var(--lumut),var(--hutan)); box-shadow:0 6px 14px -8px var(--hutan); transition:transform .15s, filter .2s }
+  button:hover { transform:translateY(-1px); filter:brightness(1.1) }
+
+  footer { text-align:center; color:var(--mut); font-size:12px; margin-top:26px }
+
+  @media (max-width:640px){ .wrap{ padding:14px } .adegan{ margin:0 8px } .seismo{ margin:0 8px } h1{ font-size:21px } .kaca{ padding:14px } .hero{ padding:0 } }
+  @media (prefers-reduced-motion: reduce){ *,*::before,*::after{ animation:none !important; transition:none !important } }
+</style>
+</head>
+{# ---- magnitudo terbesar dari Q1 ---- #}
+{% set ns = namespace(maks=none, top=none) %}
+{% for r in q1 %}{% if r.mag is not none and (ns.maks is none or r.mag|float > ns.maks) %}{% set ns.maks = r.mag|float %}{% set ns.top = r %}{% endif %}{% endfor %}
+{% set kuat = ([0.35, ((ns.maks or 4) - 3) / 4]|max) if ns.maks is not none else 0.35 %}
+{% macro kelas_mag(m) -%}{% if m >= 7 %}m4{% elif m >= 6 %}m3{% elif m >= 5 %}m2{% else %}m1{% endif %}{%- endmacro %}
+
+{# ================== MAKRO GAMBAR KOTA ================== #}
+{% set DASAR = 250 %}
+{% macro jendela(x, y, w, h, cols, rows, ww, wh, seed, gelap='#3a5560', bingkai=none) -%}
+  {%- set gx = (w - cols * ww) / (cols + 1) -%}{%- set gy = (h - rows * wh) / (rows + 1) -%}
+  {%- for i in range(rows) -%}{%- for j in range(cols) -%}
+    {%- set px = x + gx + j * (ww + gx) -%}{%- set py = y + gy + i * (wh + gy) -%}
+    {%- set lit = ((i * 7 + j * 13 + seed * 5) % 6 == 0) -%}
+    {%- if bingkai %}<rect x="{{ (px - 1)|round(1) }}" y="{{ (py - 1)|round(1) }}" width="{{ ww + 2 }}" height="{{ wh + 2 }}" fill="{{ bingkai }}"/>{% endif -%}
+    <rect x="{{ px|round(1) }}" y="{{ py|round(1) }}" width="{{ ww }}" height="{{ wh }}" fill="{{ '#ffd98a' if lit else gelap }}"{% if lit %} class="lampu"{% endif %}/>
+  {%- endfor -%}{%- endfor -%}
+{%- endmacro %}
+
+{% macro gedung(t, x, w, h, i) -%}
+{%- set y = 250 - h -%}{%- set d = 9 -%}
+<g class="gedung" style="animation-delay:{{ (i % 4) * 0.05 }}s">
+{%- if t == 'kaca' %}
+  <polygon points="{{ x + w }},{{ y }} {{ x + w + d }},{{ y + 5 }} {{ x + w + d }},250 {{ x + w }},250" fill="#2b4a54"/>
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" fill="url(#gKaca)"/>
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" fill="url(#pMulion)"/>
+  {{ jendela(x + 2, y + 4, w - 4, h - 8, (w / 10)|int, (h / 22)|int, 6, 6, i, 'transparent') }}
+  <polygon points="{{ x }},{{ y }} {{ x + w * 0.6 }},{{ y }} {{ x }},{{ y + h * 0.55 }}" fill="#fff" opacity=".2"/>
+  <polygon points="{{ x + w * 0.75 }},{{ y + h * 0.45 }} {{ x + w }},{{ y + h * 0.3 }} {{ x + w }},{{ y + h * 0.5 }}" fill="#fff" opacity=".12"/>
+  <rect x="{{ x + 5 }}" y="{{ y - 9 }}" width="{{ w - 10 }}" height="9" fill="#456770"/>
+  <rect x="{{ x - 1 }}" y="{{ y - 1 }}" width="{{ w + 2 }}" height="3" fill="#cfe2e8"/>
+  <line x1="{{ x + w / 2 }}" y1="{{ y - 9 }}" x2="{{ x + w / 2 }}" y2="{{ y - 34 }}" stroke="#5d727a" stroke-width="2"/>
+  <circle class="kedip-merah" cx="{{ x + w / 2 }}" cy="{{ y - 34 }}" r="2.6" fill="#e05a45"/>
+{%- elif t == 'bata' %}
+  <polygon points="{{ x + w }},{{ y }} {{ x + w + d }},{{ y + 5 }} {{ x + w + d }},250 {{ x + w }},250" fill="#7d3c22"/>
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" fill="#b4623c"/>
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" fill="url(#pBata)"/>
+  {%- set rows = (h / 20)|int %}
+  {{ jendela(x, y + 4, w, h - 22, (w / 18)|int, rows, 9, 11, i, '#36505a', '#efe3c8') }}
+  {%- for k in range(1, rows + 1) %}
+  <rect x="{{ x - 2 }}" y="{{ (y + 4 + k * (h - 22) / (rows + 0.0) - 4)|round(1) }}" width="{{ w + 4 }}" height="2.5" fill="#8a4428"/>
+  {%- endfor %}
+  <rect x="{{ x + w / 2 - 7 }}" y="232" width="14" height="18" fill="#5a3a26"/>
+  <rect x="{{ x - 3 }}" y="{{ y - 4 }}" width="{{ w + 6 }}" height="5" fill="#8a4428"/>
+  <rect x="{{ x + w * 0.62 }}" y="{{ y - 19 }}" width="16" height="11" rx="2" fill="#6f7d77"/>
+  <line x1="{{ x + w * 0.62 + 3 }}" y1="{{ y - 8 }}" x2="{{ x + w * 0.62 + 3 }}" y2="{{ y - 4 }}" stroke="#4d5852" stroke-width="2"/>
+  <line x1="{{ x + w * 0.62 + 13 }}" y1="{{ y - 8 }}" x2="{{ x + w * 0.62 + 13 }}" y2="{{ y - 4 }}" stroke="#4d5852" stroke-width="2"/>
+{%- elif t == 'beton' %}
+  <polygon points="{{ x + w }},{{ y }} {{ x + w + d }},{{ y + 5 }} {{ x + w + d }},250 {{ x + w }},250" fill="#8e8877"/>
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" fill="url(#gBeton)"/>
+  {%- for k in range(((h - 24) / 15)|int) %}
+  <rect x="{{ x + 5 }}" y="{{ y + 10 + k * 15 }}" width="{{ w - 10 }}" height="8" fill="url(#gPita)"/>
+  {%- if (k + i) % 3 == 0 %}<rect class="lampu" x="{{ x + 8 + ((k * 23 + i * 11) % ((w - 34)|int)) }}" y="{{ y + 10 + k * 15 }}" width="18" height="8" fill="#ffd98a" opacity=".9"/>{% endif %}
+  {%- endfor %}
+  <rect x="{{ x + 5 }}" y="{{ y + 10 }}" width="{{ w - 10 }}" height="{{ (((h - 24) / 15)|int) * 15 }}" fill="url(#pMulion)" opacity=".6"/>
+  <rect x="{{ x + w / 2 - 10 }}" y="230" width="20" height="20" fill="#3a5560"/>
+  <rect x="{{ x + w / 2 - 14 }}" y="227" width="28" height="3" fill="#7c7668"/>
+  <rect x="{{ x + 6 }}" y="{{ y - 11 }}" width="{{ w * 0.36 }}" height="11" fill="#a39d8c"/>
+  <rect x="{{ x - 2 }}" y="{{ y - 3 }}" width="{{ w + 4 }}" height="4" fill="#9c9584"/>
+  <line x1="{{ x + w * 0.75 }}" y1="{{ y - 3 }}" x2="{{ x + w * 0.75 }}" y2="{{ y - 22 }}" stroke="#7c7668" stroke-width="1.6"/>
+{%- elif t == 'rumah' %}
+  <polygon points="{{ x + w }},{{ y }} {{ x + w + 6 }},{{ y + 4 }} {{ x + w + 6 }},250 {{ x + w }},250" fill="#c9b893"/>
+  <rect x="{{ x }}" y="{{ y }}" width="{{ w }}" height="{{ h }}" fill="#efe3c8"/>
+  <rect x="{{ x + w * 0.68 }}" y="{{ y - 26 }}" width="8" height="16" fill="#8a4a2c"/>
+  <polygon points="{{ x - 7 }},{{ y + 2 }} {{ x + w / 2 }},{{ y - 26 }} {{ x + w + 9 }},{{ y + 2 }}" fill="#a9472b"/>
+  <polygon points="{{ x + w / 2 }},{{ y - 26 }} {{ x + w + 9 }},{{ y + 2 }} {{ x + w / 2 }},{{ y + 2 }}" fill="#8a3820"/>
+  <rect x="{{ x + w / 2 - 6 }}" y="{{ 250 - 20 }}" width="12" height="20" fill="#6b4a2f"/>
+  <rect x="{{ x + 7 }}" y="{{ y + 10 }}" width="13" height="11" fill="#fff8e6"/><rect x="{{ x + 8.5 }}" y="{{ y + 11.5 }}" width="10" height="8" class="lampu" fill="#ffd98a"/>
+  <rect x="{{ x + w - 20 }}" y="{{ y + 10 }}" width="13" height="11" fill="#fff8e6"/><rect x="{{ x + w - 18.5 }}" y="{{ y + 11.5 }}" width="10" height="8" fill="#3a5560"/>
+{%- endif %}
+</g>
+{%- endmacro %}
+
+{% macro pohon(x, s=1.0, i=0) -%}
+<g class="gedung" style="animation-delay:{{ (i % 3) * 0.07 }}s"><g class="pohon" style="animation-delay:-{{ i * 0.9 }}s">
+  <rect x="{{ x - 2.5 * s }}" y="{{ 250 - 22 * s }}" width="{{ 5 * s }}" height="{{ 22 * s }}" fill="#6b4a2f"/>
+  <circle cx="{{ x }}" cy="{{ 250 - 32 * s }}" r="{{ 14 * s }}" fill="#2f6b4f"/>
+  <circle cx="{{ x - 9 * s }}" cy="{{ 250 - 24 * s }}" r="{{ 10 * s }}" fill="#3f8a5f"/>
+  <circle cx="{{ x + 9 * s }}" cy="{{ 250 - 25 * s }}" r="{{ 10.5 * s }}" fill="#356f4f"/>
+  <circle cx="{{ x - 4 * s }}" cy="{{ 250 - 38 * s }}" r="{{ 6 * s }}" fill="#6fae74" opacity=".7"/>
+</g></g>
+{%- endmacro %}
+
+<body class="{{ 'gempa-besar' if ns.maks is not none and ns.maks >= 6 else '' }}">
+<div class="alam">
+  <i></i><i></i><i></i><i></i>
+  <svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 160 L120 90 L230 140 L360 60 L480 130 L600 80 L720 150 L860 70 L990 140 L1100 95 L1200 130 V300 H0Z" fill="#9fb8ad" opacity=".35"/>
+    <path d="M0 210 Q150 150 320 195 T640 185 T960 190 T1200 175 V300 H0Z" fill="#7fa68a" opacity=".35"/>
+    <path d="M0 250 Q200 210 420 240 T860 235 T1200 230 V300 H0Z" fill="#5f8a6a" opacity=".3"/>
+  </svg>
+</div>
+
+<div class="wrap">
+<header class="kaca hero">
+  <div class="hero-atas">
+    <div class="brand">
+      <div class="logo"><span class="gel"></span><span class="gel"></span><span class="gel"></span><span class="inti"></span></div>
+      <div>
+        <h1>Pemantauan <em>Gempa Bumi</em></h1>
+        <div class="sub">USGS GeoJSON → PostgreSQL · pemantauan real-time</div>
+      </div>
+    </div>
+    <div class="badges">
+      {% if st %}<span class="badge mode {{ st.mode }}">MODE: {{ st.mode|upper }}{% if st.mode != 'live' %} — bukan data langsung{% endif %}</span>{% endif %}
+      <span class="badge {{ sumber[1] }}">SUMBER: {{ sumber[0] }}</span>
+    </div>
+  </div>
+  <div class="meta">
+    {% if st %}
+    <span class="chip">⏱ Polling terakhir <b>{{ st.poll_terakhir or '—' }}</b> WIB · {{ st.umur_poll_detik }} dtk lalu</span>
+    <span class="chip">✔ Sukses terakhir <b>{{ st.sukses_terakhir or '—' }}</b> WIB</span>
+    <span class="chip">🛰 Feed USGS <b>{{ st.feed_dibuat or '—' }}</b> WIB</span>
+    {% endif %}
+    <span class="chip">↻ Muat ulang <span class="track"><i></i></span> 30 dtk</span>
+  </div>
+
+  {# ================== PEMANDANGAN KOTA ================== #}
+  <div class="adegan" style="--kuat:{{ '%.2f'|format(kuat) }}">
+    <svg viewBox="0 0 1200 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="gLangit" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#9fcbe0"/><stop offset=".6" stop-color="#d6e6e0"/><stop offset="1" stop-color="#f3e3c0"/>
+        </linearGradient>
+        <radialGradient id="gMatahari"><stop offset="0" stop-color="#fff4cf"/><stop offset=".45" stop-color="#f7d98c"/><stop offset="1" stop-color="#f7d98c" stop-opacity="0"/></radialGradient>
+        <linearGradient id="gKaca" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#b9dde8"/><stop offset=".35" stop-color="#78aebf"/><stop offset=".7" stop-color="#3f7487"/><stop offset="1" stop-color="#2c5564"/>
+        </linearGradient>
+        <linearGradient id="gBeton" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ddd6c4"/><stop offset="1" stop-color="#bdb5a1"/>
+        </linearGradient>
+        <linearGradient id="gPita" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#4b6e7a"/><stop offset=".5" stop-color="#6f97a3"/><stop offset="1" stop-color="#3c5c67"/>
+        </linearGradient>
+        <pattern id="pMulion" width="10" height="11" patternUnits="userSpaceOnUse">
+          <path d="M0 0V11M0 0H10" stroke="rgba(25,50,58,.45)" stroke-width="1" fill="none"/>
+        </pattern>
+        <pattern id="pBata" width="12" height="6" patternUnits="userSpaceOnUse">
+          <path d="M0 0H12M0 3H12M3 0V3M9 3V6" stroke="rgba(90,35,15,.22)" stroke-width=".8" fill="none"/>
+        </pattern>
+        <radialGradient id="gMagma"><stop offset="0" stop-color="#ffe7a8"/><stop offset=".35" stop-color="#e8823f"/><stop offset="1" stop-color="#a8322a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="gJalan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#55595a"/><stop offset="1" stop-color="#3e4242"/></linearGradient>
+      </defs>
+
+      {# langit, matahari, awan #}
+      <rect width="1200" height="262" fill="url(#gLangit)"/>
+      <circle cx="1010" cy="72" r="70" fill="url(#gMatahari)"/>
+      <circle cx="1010" cy="72" r="22" fill="#fbe7a8"/>
+      <g fill="#fff" opacity=".85">
+        <g class="awan"><ellipse cx="100" cy="50" rx="46" ry="12"/><ellipse cx="124" cy="42" rx="26" ry="12"/><ellipse cx="80" cy="44" rx="20" ry="9"/></g>
+        <g class="awan lambat" style="animation-delay:-40s"><ellipse cx="300" cy="86" rx="56" ry="11"/><ellipse cx="330" cy="78" rx="28" ry="11"/></g>
+        <g class="awan" style="animation-delay:-25s"><ellipse cx="560" cy="38" rx="40" ry="10"/><ellipse cx="580" cy="31" rx="22" ry="10"/></g>
+      </g>
+      {# burung #}
+      <g fill="none" stroke="#4d5f58" stroke-width="1.4" stroke-linecap="round" opacity=".6">
+        <path d="M640 70 q5 -5 10 0 q5 -5 10 0"/><path d="M668 60 q4 -4 8 0 q4 -4 8 0"/><path d="M690 76 q4 -4 8 0 q4 -4 8 0"/>
+      </g>
+
+      {# pegunungan & bukit #}
+      <path d="M0 200 L90 140 L170 178 L270 108 L370 168 L460 125 L560 182 L670 116 L770 172 L870 132 L970 180 L1070 112 L1150 160 L1200 140 V250 H0Z" fill="#a8c0b5"/>
+      <path d="M270 108 L250 122 L262 120 L272 128 L285 117 Z M670 116 L652 129 L664 127 L674 134 L688 125Z M1070 112 L1052 126 L1064 124 L1074 131 L1088 121Z" fill="#f4f1e8" opacity=".85"/>
+      <path d="M0 226 Q100 196 220 214 T460 208 T720 212 T980 204 T1200 214 V252 H0Z" fill="#86ab8e"/>
+      <path d="M0 240 Q140 226 300 236 T620 234 T940 232 T1200 238 V252 H0Z" fill="#6d9775"/>
+
+      <g class="tanah">
+        {# pohon belakang #}
+        {% for x, s in [(96,0.8),(372,0.9),(536,0.75),(632,0.85),(902,0.8),(1170,0.9)] %}{{ pohon(x, s, loop.index) }}{% endfor %}
+
+        {# gedung #}
+        {% set kota = [('rumah',20,64,44),('kaca',120,64,186),('bata',198,80,120),('beton',292,66,158),('kaca',388,58,214),
+                       ('bata',456,72,104),('rumah',552,62,42),('beton',650,78,140),('kaca',740,82,172),('bata',834,62,132),
+                       ('kaca',918,58,198),('beton',990,88,112),('rumah',1090,64,46)] %}
+        {% for t, x, w, h in kota %}{{ gedung(t, x, w, h, loop.index) }}{% endfor %}
+
+        {# pohon depan & lampu jalan #}
+        {% for x, s in [(186,0.6),(444,0.55),(724,0.6),(980,0.55)] %}{{ pohon(x, s, loop.index + 6) }}{% endfor %}
+        {% for x in [70, 340, 610, 880, 1150] %}
+        <g class="gedung"><line x1="{{ x }}" y1="252" x2="{{ x }}" y2="222" stroke="#4d5852" stroke-width="2"/>
+          <path d="M{{ x }} 222 q0 -4 7 -4" fill="none" stroke="#4d5852" stroke-width="2"/>
+          <circle cx="{{ x + 8 }}" cy="219" r="2.6" fill="#ffe7a8"/></g>
+        {% endfor %}
+
+        {# trotoar & jalan #}
+        <rect x="0" y="250" width="1200" height="4" fill="#cfc4a8"/>
+        <rect x="0" y="254" width="1200" height="12" fill="url(#gJalan)"/>
+        <line x1="0" y1="260" x2="1200" y2="260" stroke="#f0e2b0" stroke-width="1.2" stroke-dasharray="14 12"/>
+
+        {# mobil #}
+        <g class="mobil"><rect x="0" y="252" width="26" height="7" rx="3" fill="#c0603a"/><rect x="6" y="248" width="13" height="5" rx="2" fill="#b4d3dc"/>
+          <circle cx="6" cy="259.5" r="2.2" fill="#222"/><circle cx="20" cy="259.5" r="2.2" fill="#222"/></g>
+        <g class="mobil balik" style="animation-delay:-6s"><rect x="0" y="258" width="28" height="7" rx="3" fill="#4f7d5c"/><rect x="8" y="254" width="13" height="5" rx="2" fill="#b4d3dc"/>
+          <circle cx="7" cy="265.5" r="2.2" fill="#222"/><circle cx="22" cy="265.5" r="2.2" fill="#222"/></g>
+        <g class="mobil" style="animation-delay:-8s"><rect x="0" y="252" width="22" height="7" rx="3" fill="#e9d8a6"/><rect x="5" y="248" width="11" height="5" rx="2" fill="#b4d3dc"/>
+          <circle cx="5" cy="259.5" r="2" fill="#222"/><circle cx="17" cy="259.5" r="2" fill="#222"/></g>
+
+        {# lapisan tanah (strata) #}
+        <path d="M0 266 H1200 V340 H0Z" fill="#6e4f37"/>
+        <path d="M0 284 Q150 278 300 285 T600 283 T900 286 T1200 282 V340 H0Z" fill="#8a6845"/>
+        <path d="M0 302 Q150 296 300 303 T600 300 T900 304 T1200 299 V340 H0Z" fill="#a8875e"/>
+        <path d="M0 322 Q150 316 300 323 T600 320 T900 324 T1200 318 V340 H0Z" fill="#7b7a70"/>
+        <g fill="#5a3f2c" opacity=".55">
+          <ellipse cx="120" cy="276" rx="5" ry="2.5"/><ellipse cx="380" cy="292" rx="6" ry="3"/><ellipse cx="840" cy="311" rx="5" ry="2.5"/>
+          <ellipse cx="1040" cy="278" rx="4" ry="2"/><ellipse cx="260" cy="314" rx="6" ry="3"/><ellipse cx="960" cy="296" rx="5" ry="2.5"/>
+        </g>
+      </g>
+
+      {# debu runtuhan saat guncangan #}
+      <g class="debu" fill="#d9c9a3">
+        <ellipse cx="420" cy="246" rx="60" ry="12" opacity=".6"/><ellipse cx="770" cy="246" rx="70" ry="13" opacity=".6"/><ellipse cx="600" cy="248" rx="50" ry="10" opacity=".7"/>
+      </g>
+
+      {# gelombang seismik #}
+      <g class="gelombang">
+        <circle cx="600" cy="326" r="330" stroke="#a8322a"/>
+        <circle cx="600" cy="326" r="330" stroke="#c0603a"/>
+        <circle cx="600" cy="326" r="330" stroke="#c9922e"/>
+        <circle cx="600" cy="326" r="330" stroke="#8a5a3c"/>
+        <circle cx="600" cy="326" r="330" stroke="#4f7d5c"/>
+      </g>
+
+      {# retakan sesar #}
+      <polyline class="retak" points="600,326 592,312 610,298 596,284 614,272 602,262 612,252" fill="none" stroke="#ff9a55" stroke-width="7" stroke-linejoin="round" opacity=".35"/>
+      <polyline class="retak" points="600,326 592,312 610,298 596,284 614,272 602,262 612,252" fill="none" stroke="#2a1a10" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+
+      {# pusat gempa #}
+      <circle cx="600" cy="326" r="26" fill="url(#gMagma)" class="pusat"/>
+      <circle cx="600" cy="326" r="5" fill="#fff6dc"/>
+      <rect x="622" y="312" width="94" height="22" rx="11" fill="#a8322a"/>
+      <text x="669" y="327.5" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="12.5" font-weight="700" fill="#fff">{% if ns.maks is not none %}M {{ '%.1f'|format(ns.maks) }}{% else %}episentrum{% endif %}</text>
+    </svg>
+  </div>
+
+  <div class="seismo">
+    <span class="label">Seismograf · M maks terkini <b>{{ '%.1f'|format(ns.maks) if ns.maks is not none else '—' }}</b></span>
+    <span class="rec">REC</span>
+    <canvas id="seismo" data-mag="{{ ns.maks if ns.maks is not none else 0 }}"></canvas>
+  </div>
+
+  {% if q1 %}
+  <div class="ticker">
+    {% for _ in range(2) %}
+    <div class="isi" {% if loop.index == 2 %}aria-hidden="true"{% endif %}>
+      {% for r in q1[:12] %}{% set m = r.mag|float %}
+      <span><span class="mag {{ kelas_mag(m) }}">{{ '%.1f'|format(m) }}</span>{{ r.lokasi }} · {{ r.waktu_kejadian[11:16] }} WIB</span>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<div style="height:14px"></div>{% endif %}
+</header>
+
+<main>
+<section class="kaca">
+  <h2><span class="tag">SESI #{{ st.sesi_id if st else '-' }}</span> Ringkasan sesi <small>{{ st.catatan or '' if st else '' }}</small></h2>
+  {% if ringkasan %}
+  <div class="kpi">
+    <div><b data-hitung>{{ ringkasan.durasi_menit }}</b><span>menit · mulai {{ st.sesi_mulai }}</span></div>
+    <div><b>{{ ringkasan.polling_ok }}/{{ ringkasan.jumlah_polling }}</b><span>polling sukses</span></div>
+    <div><b data-hitung>{{ ringkasan.fitur_diterima }}</b><span>event diterima</span></div>
+    <div><b data-hitung>{{ ringkasan.versi_baru }}</b><span>versi unik tersimpan</span></div>
+    <div><b data-hitung>{{ ringkasan.duplikat }}</b><span>duplikat diabaikan</span></div>
+    <div><b data-hitung>{{ ringkasan.ditolak }}</b><span>fitur ditolak</span></div>
+    <div><b>{{ ringkasan.jeda_maks_detik or '—' }}</b><span>jeda maks (dtk)</span></div>
+  </div>
+  {% endif %}
+  <div class="total mut">Total basis data:
+    <span><b>{{ total.kejadian }}</b> kejadian</span><span><b>{{ total.versi }}</b> versi</span><span><b>{{ total.polling }}</b> polling</span>
+  </div>
+  <h3>Selisih waktu (latensi) <small>· hanya revisi yang terbit selama sesi</small></h3>
+  <table><tr><th>Ukuran</th><th class="num">n</th><th class="num">Median (dtk)</th><th class="num">P95 (dtk)</th><th class="num">Maks</th></tr>
+  {% for r in latensi %}<tr><td>{{ r.ukuran }}</td><td class="num">{{ r.n_sampel }}</td><td class="num">{{ r.median_detik or '—' }}</td>
+  <td class="num">{{ r.p95_detik or '—' }}</td><td class="num">{{ r.maks_detik or '—' }}</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="kaca">
+  <h2><span class="tag">Q1</span> Gempa terbaru dengan M ≥ {{ min_mag }} <small>versi terbaru tiap kejadian</small></h2>
+  {% if ns.top %}
+  <div class="sorot">
+    <div class="episentrum"><i></i><i></i><i></i><i></i><b>{{ '%.1f'|format(ns.maks) }}</b></div>
+    <div class="info">
+      <div class="judul">{{ ns.top.lokasi }}</div>
+      <div class="ket">Terkuat di daftar · {{ ns.top.waktu_kejadian }} WIB · kedalaman {{ '%.1f'|format(ns.top.kedalaman_km|float) }} km ({{ ns.top.kelas_kedalaman }})</div>
+    </div>
+  </div>
+  {% endif %}
+  <form><label>Ambang M</label><input name="min_mag" value="{{ min_mag }}" type="number" step="0.1">
+    <input type="hidden" name="jam" value="{{ jam }}"><button>Terapkan</button></form>
+  <table>
+    <tr><th>Waktu (WIB)</th><th class="num">M</th><th>Lokasi</th><th class="num">Kedalaman</th><th>Kelas</th><th>Status</th><th class="num">Versi</th></tr>
+    {% for r in q1 %}
+    {% set m = r.mag|float %}
+    <tr><td class="mut">{{ r.waktu_kejadian }}</td>
+      <td class="num"><span class="mag {{ kelas_mag(m) }}">{{ '%.1f'|format(m) }}</span><span class="mtype">{{ r.mag_type }}</span></td>
+      <td>{{ r.lokasi }}</td><td class="num">{{ '%.1f'|format(r.kedalaman_km|float) }} km</td>
+      <td><span class="kls {{ r.kelas_kedalaman }}">{{ r.kelas_kedalaman }}</span></td>
+      <td>{{ r.status }}</td><td class="num"><a class="ver" href="?event={{ r.event_id }}&min_mag={{ min_mag }}#q3">{{ r.jumlah_versi }}</a></td></tr>
+    {% else %}<tr><td colspan="7" class="mut">Tidak ada gempa di atas ambang.</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="kaca">
+  <h2><span class="tag">Q2</span> Rekap kejadian per jam (UTC) &amp; kelas kedalaman <small>{{ jam }} jam terakhir</small></h2>
+  <div class="leg mut">
+    <span><i style="background:var(--dangkal)"></i>dangkal &lt;70 km</span>
+    <span><i style="background:var(--menengah)"></i>menengah 70–300</span>
+    <span><i style="background:var(--dalam)"></i>dalam &gt;300</span>
+  </div>
+  <table>
+    <tr><th>Jam (UTC)</th><th class="num">Dangkal</th><th class="num">Menengah</th><th class="num">Dalam</th><th class="num">Total</th><th class="num">M maks</th><th style="width:40%"></th></tr>
+    {% for r in q2 %}
+    <tr><td class="mut">{{ r.jam_utc }}</td><td class="num">{{ r.dangkal }}</td><td class="num">{{ r.menengah }}</td><td class="num">{{ r.dalam }}</td>
+      <td class="num"><b>{{ r.total }}</b></td>
+      <td class="num">{% if r.mag_maks is not none %}<span class="mag {{ kelas_mag(r.mag_maks) }}">{{ '%.1f'|format(r.mag_maks) }}</span>{% else %}—{% endif %}</td>
+      <td><div class="bar" style="width:{{ (100 * r.total / maks_total)|round(1) }}%;animation-delay:{{ (loop.index0 * 0.04)|round(2) }}s">
+        {% for k in kelas %}{% if r[k] %}<i style="flex:{{ r[k] }};background:var(--{{ k }})"></i>{% endif %}{% endfor %}</div></td></tr>
+    {% else %}<tr><td colspan="7" class="mut">Belum ada data.</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="kaca" id="q3">
+  <h2><span class="tag">Q3</span> Riwayat revisi magnitudo <small>{% if event %}kejadian {{ event }} · <a href="?min_mag={{ min_mag }}#q3">tampilkan semua</a>{% else %}kejadian dengan ≥ 2 versi{% endif %}</small></h2>
+  <table>
+    <tr><th>Event</th><th class="num">Versi</th><th>Revisi (WIB)</th><th class="num">M</th><th class="num">Sebelumnya</th><th class="num">Δ</th><th>Status</th><th>Diterima kolektor</th></tr>
+    {% for r in q3 %}
+    {% set d = r.selisih|float if r.selisih is not none else none %}
+    <tr><td><a href="?event={{ r.event_id }}&min_mag={{ min_mag }}#q3">{{ r.event_id }}</a></td><td class="num">{{ r.versi_ke }}</td>
+      <td class="mut">{{ r.waktu_revisi }}</td>
+      <td class="num">{% if r.mag is not none %}<span class="mag {{ kelas_mag(r.mag|float) }}">{{ r.mag }}</span>{% else %}—{% endif %}</td>
+      <td class="num">{{ r.mag_sebelumnya if r.mag_sebelumnya is not none else '' }}</td>
+      <td class="num {{ 'naik' if d and d > 0 else ('turun' if d and d < 0 else '') }}">{% if d %}{{ '▲' if d > 0 else '▼' }} {% endif %}{{ ('%+.2f'|format(d)) if d is not none else '' }}</td>
+      <td>{{ r.status }}</td><td class="mut">{{ r.diterima_kolektor }}</td></tr>
+    {% else %}<tr><td colspan="8" class="mut">Belum ada kejadian yang direvisi selama pengamatan.</td></tr>{% endfor %}
+  </table>
+</section>
+
+<section class="kaca">
+  <h2><span class="tag">LOG</span> Log polling terakhir</h2>
+  <table>
+    <tr><th>#</th><th>Waktu (WIB)</th><th>Status</th><th class="num">HTTP</th><th class="num">Fitur</th><th class="num">Baru</th><th class="num">Dup</th><th class="num">Tolak</th><th>Pesan</th></tr>
+    {% for p in polls %}
+    <tr><td class="mut">{{ p.poll_id }}</td><td>{{ p.requested_at }}</td>
+      <td><span class="badge {{ 'hijau' if p.status=='ok' else 'merah' }}">{{ p.status }}</span></td>
+      <td class="num">{{ p.http_status or '—' }}</td><td class="num">{{ p.jumlah_fitur }}</td><td class="num">{{ p.jumlah_baru }}</td>
+      <td class="num">{{ p.jumlah_duplikat }}</td><td class="num">{{ p.jumlah_ditolak }}</td><td class="mut wrap">{{ p.pesan or '' }}</td></tr>
+    {% endfor %}
+  </table>
+</section>
+
+<section class="kaca">
+  <h2><span class="tag">REJ</span> Payload ditolak terakhir</h2>
+  <table><tr><th>Poll</th><th>Event</th><th>Alasan</th></tr>
+  {% for d in ditolak %}<tr><td class="mut">{{ d.poll_id }}</td><td>{{ d.event_id or '—' }}</td><td class="wrap">{{ d.alasan }}</td></tr>
+  {% else %}<tr><td colspan="3" class="mut">Belum ada.</td></tr>{% endfor %}
+  </table>
+</section>
+</main>
+
+<footer>Sumber data: USGS Earthquake Hazards Program · waktu dalam WIB (rekap per jam dalam UTC)</footer>
+</div>
+
+<script>
+(function () {
+  var hemat = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Seismograf kertas: guncangan sinkron dengan siklus adegan 7 dtk ---------- */
+  var cv = document.getElementById('seismo');
+  if (cv && cv.getContext) {
+    var ctx = cv.getContext('2d');
+    var mag = parseFloat(cv.dataset.mag) || 0;
+    var kuat = Math.min(1, Math.max(0.3, (mag - 3) / 4.5));
+    var titik = [], W = 0, H = 0, dpr = window.devicePixelRatio || 1, t = 0, awal = performance.now();
+
+    function ukur() {
+      W = cv.clientWidth; H = cv.clientHeight;
+      cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      while (titik.length < W) titik.push(0);
+      titik = titik.slice(-W);
+    }
+    function sampel(fase) {
+      t++;
+      var v = Math.sin(t * 0.08) * 1.4 + (Math.random() - 0.5) * 2.6;
+      if (fase > 0.62 && fase < 0.92) {
+        var p = (fase - 0.62) / 0.30, amp = Math.pow(Math.sin(Math.PI * p), 0.7) * Math.exp(-p * 1.5);
+        v += (Math.random() - 0.5) * H * 1.1 * kuat * amp;
+      } else if (Math.random() < 0.004) {
+        v += (Math.random() - 0.5) * H * 0.25 * kuat;
+      }
+      return v;
+    }
+    function gambar(now) {
+      var fase = (((now || performance.now()) - awal) / 7000) % 1;
+      for (var k = 0; k < 2; k++) { titik.push(sampel(fase)); titik.shift(); }
+      ctx.clearRect(0, 0, W, H);
+      // grid kertas
+      ctx.lineWidth = 1;
+      for (var gx = (-t * 2) % 20; gx < W; gx += 20) {
+        ctx.strokeStyle = (Math.round((gx + t * 2) / 20) % 5 === 0) ? 'rgba(192,96,58,.22)' : 'rgba(143,185,150,.25)';
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(143,185,150,.25)';
+      for (var gy = 10; gy < H; gy += 20) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+      // jejak tinta
+      ctx.beginPath();
+      for (var x = 0; x < titik.length; x++) { var y = H / 2 + 6 + titik[x]; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      ctx.strokeStyle = '#2b3a34'; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke();
+      // jarum pena
+      var py = H / 2 + 6 + titik[titik.length - 1];
+      ctx.strokeStyle = '#6f7d77'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(W, py); ctx.lineTo(W - 2, py); ctx.stroke();
+      ctx.fillStyle = '#a8322a'; ctx.beginPath(); ctx.arc(W - 3, py, 4, 0, Math.PI * 2); ctx.fill();
+      if (!hemat) requestAnimationFrame(gambar);
+    }
+    ukur(); window.addEventListener('resize', ukur);
+    for (var i = 0; i < titik.length; i++) titik[i] = sampel(0);
+    gambar();
+  }
+
+  /* ---------- Angka KPI menghitung naik ---------- */
+  if (!hemat) document.querySelectorAll('[data-hitung]').forEach(function (el) {
+    var akhir = parseFloat(el.textContent); if (isNaN(akhir)) return;
+    var desimal = (el.textContent.split('.')[1] || '').length, mulai = performance.now();
+    (function langkah(now) {
+      var p = Math.min(1, (now - mulai) / 1200), e = 1 - Math.pow(1 - p, 3);
+      el.textContent = (akhir * e).toFixed(desimal);
+      if (p < 1) requestAnimationFrame(langkah);
+    })(mulai);
+  });
+})();
+</script>
+</body>
+</html>

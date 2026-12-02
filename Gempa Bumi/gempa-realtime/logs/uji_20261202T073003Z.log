@@ -1,0 +1,8 @@
+2026-12-02T14:30:03+0700 INFO    SESI 3 dimulai | mode=UJI (DATA UJI BERLABEL) | 1 berkas x 2 ulangan | log=uji_20261202T073003Z.log
+2026-12-02T14:30:03+0700 INFO    [UJI ulangan 1] uji_revisi_3.geojson | poll#7 status=ok fitur=5 baru=0 duplikat=5 ditolak=0
+2026-12-02T14:30:03+0700 INFO    [UJI ulangan 2] uji_revisi_3.geojson | poll#8 status=ok fitur=5 baru=0 duplikat=5 ditolak=0
+2026-12-02T14:30:03+0700 INFO    SESI 3 selesai. Lihat: SELECT * FROM ringkasan_sesi(3);
+2026-12-02T14:30:04+0700 INFO    SESI 4 dimulai | mode=UJI (DATA UJI BERLABEL) | 2 berkas x 1 ulangan | log=uji_20261202T073003Z.log
+2026-12-02T14:30:04+0700 INFO    [UJI ulangan 1] uji_tidak_valid.geojson | poll#9 status=ok fitur=7 baru=0 duplikat=1 ditolak=6
+2026-12-02T14:30:04+0700 INFO    [UJI ulangan 1] uji_bukan_geojson.geojson | poll#10 status=tidak_valid fitur=0 baru=0 duplikat=0 ditolak=0 | payload tidak valid: Expecting value: line 1 column 1 (char 0)
+2026-12-02T14:30:04+0700 INFO    SESI 4 selesai. Lihat: SELECT * FROM ringkasan_sesi(4);

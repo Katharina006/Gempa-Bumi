@@ -1,0 +1,56 @@
+digraph erd {
+  rankdir=LR; bgcolor="white"; pad=0.3; nodesep=0.6; ranksep=1.0;
+  node [shape=plain, fontname="Helvetica", fontsize=10];
+  edge [fontname="Helvetica", fontsize=9, color="#475467", arrowhead=crow, arrowtail=tee, dir=both];
+  sesi [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+   <tr><td bgcolor="#e0eaff" colspan="2"><b>sesi_pengambilan</b></td></tr>
+   <tr><td align="left"><u>sesi_id</u></td><td align="left">SERIAL PK</td></tr>
+   <tr><td align="left">mulai</td><td align="left">TIMESTAMPTZ NN</td></tr>
+   <tr><td align="left">selesai</td><td align="left">TIMESTAMPTZ</td></tr>
+   <tr><td align="left">mode</td><td align="left">live|replay|uji</td></tr>
+   <tr><td align="left">sumber_url</td><td align="left">TEXT NN</td></tr>
+   <tr><td align="left">interval_detik</td><td align="left">INT &gt; 0</td></tr>
+   <tr><td align="left">catatan</td><td align="left">TEXT</td></tr></table>>];
+  poll [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+   <tr><td bgcolor="#fef0c7" colspan="2"><b>polling</b></td></tr>
+   <tr><td align="left"><u>poll_id</u></td><td align="left">BIGSERIAL PK</td></tr>
+   <tr><td align="left"><i>sesi_id</i></td><td align="left">FK NN</td></tr>
+   <tr><td align="left">requested_at</td><td align="left">TIMESTAMPTZ NN</td></tr>
+   <tr><td align="left">received_at</td><td align="left">TIMESTAMPTZ</td></tr>
+   <tr><td align="left">http_status</td><td align="left">INT</td></tr>
+   <tr><td align="left">feed_generated</td><td align="left">TIMESTAMPTZ</td></tr>
+   <tr><td align="left">jumlah_fitur/baru/<br/>duplikat/ditolak</td><td align="left">INT ≥ 0</td></tr>
+   <tr><td align="left">status</td><td align="left">ok|gagal|tidak_valid</td></tr>
+   <tr><td align="left">pesan_galat</td><td align="left">TEXT</td></tr>
+   <tr><td align="left">berkas_mentah</td><td align="left">TEXT</td></tr></table>>];
+  kej [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+   <tr><td bgcolor="#d1fadf" colspan="2"><b>kejadian</b></td></tr>
+   <tr><td align="left"><u>event_id</u></td><td align="left">VARCHAR(40) PK</td></tr>
+   <tr><td align="left">net</td><td align="left">VARCHAR NN</td></tr>
+   <tr><td align="left">code</td><td align="left">VARCHAR NN</td></tr></table>>];
+  ver [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+   <tr><td bgcolor="#d1fadf" colspan="2"><b>versi_kejadian</b></td></tr>
+   <tr><td align="left"><u><i>event_id</i></u></td><td align="left">PK, FK</td></tr>
+   <tr><td align="left"><u>updated_at</u></td><td align="left">PK (waktu revisi)</td></tr>
+   <tr><td align="left">event_time</td><td align="left">TIMESTAMPTZ NN</td></tr>
+   <tr><td align="left">place</td><td align="left">TEXT</td></tr>
+   <tr><td align="left">latitude</td><td align="left">-90..90</td></tr>
+   <tr><td align="left">longitude</td><td align="left">-180..180</td></tr>
+   <tr><td align="left">depth_km</td><td align="left">-10..800</td></tr>
+   <tr><td align="left">mag</td><td align="left">-2..10 / NULL</td></tr>
+   <tr><td align="left">mag_type</td><td align="left">VARCHAR</td></tr>
+   <tr><td align="left">status</td><td align="left">automatic|reviewed|deleted</td></tr>
+   <tr><td align="left">event_type</td><td align="left">VARCHAR NN</td></tr>
+   <tr><td align="left"><i>poll_id</i></td><td align="left">FK NN</td></tr></table>>];
+  tolak [label=<<table border="0" cellborder="1" cellspacing="0" cellpadding="4">
+   <tr><td bgcolor="#fee4e2" colspan="2"><b>payload_ditolak</b></td></tr>
+   <tr><td align="left"><u>tolak_id</u></td><td align="left">BIGSERIAL PK</td></tr>
+   <tr><td align="left"><i>poll_id</i></td><td align="left">FK NN</td></tr>
+   <tr><td align="left">event_id</td><td align="left">VARCHAR</td></tr>
+   <tr><td align="left">alasan</td><td align="left">TEXT NN</td></tr>
+   <tr><td align="left">payload</td><td align="left">JSONB NN</td></tr></table>>];
+  sesi -> poll [label="memiliki\n1 : N"];
+  poll -> ver  [label="pertama kali\nmenerima 1 : N"];
+  kej  -> ver  [label="direvisi menjadi\n1 : N"];
+  poll -> tolak [label="menolak\n1 : N"];
+}

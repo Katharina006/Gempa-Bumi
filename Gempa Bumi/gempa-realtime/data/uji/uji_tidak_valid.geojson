@@ -1,0 +1,178 @@
+{
+ "type": "FeatureCollection",
+ "metadata": {
+  "generated": 1796196601000,
+  "title": "DATA UJI BERLABEL - bukan data USGS",
+  "status": 200,
+  "count": 7
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "id": "uji0001",
+   "properties": {
+    "mag": 4.5,
+    "place": "Uji: Selatan Yogyakarta",
+    "time": 1796192281000,
+    "updated": 1796195581000,
+    "status": "reviewed",
+    "net": "uji",
+    "code": "0001",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 4.5 - Uji: Selatan Yogyakarta"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.42,
+     -8.31,
+     28.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "",
+   "properties": {
+    "mag": 4.5,
+    "place": "Uji: Selatan Yogyakarta",
+    "time": 1796192281000,
+    "updated": 1796195581000,
+    "status": "reviewed",
+    "net": "uji",
+    "code": "0001",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 4.5 - Uji: Selatan Yogyakarta"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     110.42,
+     -8.31,
+     28.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0901",
+   "properties": {
+    "mag": 3.0,
+    "place": "Uji: lintang mustahil",
+    "time": 1796196601000,
+    "updated": 1796196601000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0901",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 3.0 - Uji: lintang mustahil"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.0,
+     999.0,
+     10.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0902",
+   "properties": {
+    "mag": "tiga",
+    "place": "Uji: mag berupa teks",
+    "time": 1796196601000,
+    "updated": 1796196601000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0902",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M tiga - Uji: mag berupa teks"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.0,
+     1.0,
+     10.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0903",
+   "properties": {
+    "mag": 3.0,
+    "place": "Uji: koordinat kurang",
+    "time": 1796196601000,
+    "updated": 1796196601000,
+    "status": "automatic",
+    "net": "uji",
+    "code": "0903",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 3.0 - Uji: koordinat kurang"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.0,
+     1.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0904",
+   "properties": {
+    "mag": 3.0,
+    "place": "Uji: status aneh",
+    "time": 1796196601000,
+    "updated": 1796196601000,
+    "status": "draft",
+    "net": "uji",
+    "code": "0904",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 3.0 - Uji: status aneh"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     100.0,
+     1.0,
+     10.0
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "uji0002",
+   "properties": {
+    "mag": 6.3,
+    "place": "Uji: Laut Maluku",
+    "time": 1796187001000,
+    "updated": 1796191201000,
+    "status": "reviewed",
+    "net": "uji",
+    "code": "0002",
+    "type": "earthquake",
+    "magType": "mb",
+    "title": "M 6.3 - Uji: Laut Maluku"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     125.1,
+     1.85,
+     120.5
+    ]
+   }
+  }
+ ]
+}

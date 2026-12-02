@@ -1,0 +1,5 @@
+2026-12-02T14:05:59+0700 INFO    SESI 1 dimulai | mode=LIVE | url=https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson | interval=60s | durasi=3.0 menit | log=live_20261202T070559Z.log
+2026-12-02T14:06:00+0700 INFO    poll#1 status=ok fitur=255 baru=255 duplikat=0 ditolak=0 | latensi_http=0.70s
+2026-12-02T14:06:59+0700 INFO    poll#2 status=ok fitur=255 baru=0 duplikat=255 ditolak=0 | latensi_http=0.21s
+2026-12-02T14:07:59+0700 INFO    poll#3 status=ok fitur=256 baru=2 duplikat=254 ditolak=0 | latensi_http=0.20s
+2026-12-02T14:08:59+0700 INFO    SESI 1 selesai. Lihat: SELECT * FROM ringkasan_sesi(1);

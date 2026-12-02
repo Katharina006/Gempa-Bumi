@@ -1,0 +1,4 @@
+2026-12-02T14:30:06+0700 INFO    SESI 6 dimulai | mode=REPLAY (REPLAY rekaman) | 1 berkas x 2 ulangan | log=replay_20261202T073006Z.log
+2026-12-02T14:30:06+0700 INFO    [REPLAY ulangan 1] 20261202T070759Z.geojson | poll#12 status=ok fitur=256 baru=0 duplikat=256 ditolak=0
+2026-12-02T14:30:06+0700 INFO    [REPLAY ulangan 2] 20261202T070759Z.geojson | poll#13 status=ok fitur=256 baru=0 duplikat=256 ditolak=0
+2026-12-02T14:30:07+0700 INFO    SESI 6 selesai. Lihat: SELECT * FROM ringkasan_sesi(6);

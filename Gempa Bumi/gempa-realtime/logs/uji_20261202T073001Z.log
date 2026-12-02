@@ -1,0 +1,5 @@
+2026-12-02T14:30:01+0700 INFO    SESI 2 dimulai | mode=UJI (DATA UJI BERLABEL) | 3 berkas x 1 ulangan | log=uji_20261202T073001Z.log
+2026-12-02T14:30:01+0700 INFO    [UJI ulangan 1] uji_revisi_1.geojson | poll#4 status=ok fitur=5 baru=5 duplikat=0 ditolak=0
+2026-12-02T14:30:02+0700 INFO    [UJI ulangan 1] uji_revisi_2.geojson | poll#5 status=ok fitur=5 baru=2 duplikat=3 ditolak=0
+2026-12-02T14:30:02+0700 INFO    [UJI ulangan 1] uji_revisi_3.geojson | poll#6 status=ok fitur=5 baru=2 duplikat=3 ditolak=0
+2026-12-02T14:30:02+0700 INFO    SESI 2 selesai. Lihat: SELECT * FROM ringkasan_sesi(2);

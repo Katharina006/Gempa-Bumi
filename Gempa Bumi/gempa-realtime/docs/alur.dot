@@ -1,0 +1,24 @@
+digraph alur {
+  rankdir=LR; bgcolor="white"; pad=0.3; nodesep=0.5; ranksep=0.7;
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=11, fillcolor="#f2f4f7", color="#98a2b3", margin="0.18,0.1"];
+  edge [fontname="Helvetica", fontsize=9, color="#475467"];
+  usgs  [label="USGS Earthquake Feed\nall_day.geojson\n(diperbarui ±1 menit)", fillcolor="#e0eaff"];
+  kol   [label="Kolektor (Python)\nkolektor.py\n• polling tiap 60 dtk\n• validasi feed\n• catat requested/received_at\n• retry 15 dtk saat gagal", fillcolor="#fef0c7"];
+  mentah[label="data/mentah/*.geojson\n(rekaman untuk replay)", shape=folder, fillcolor="#ffffff"];
+  uji   [label="data/uji/*.geojson\n(DATA UJI BERLABEL)", shape=folder, fillcolor="#ffffff"];
+  subgraph cluster_db { label="PostgreSQL — basis data utama"; fontname="Helvetica"; fontsize=11; style="rounded,dashed"; color="#12805c";
+    fn  [label="ingest_fitur()\nvalidasi + CHECK +\nON CONFLICT DO NOTHING", fillcolor="#d1fadf"];
+    tb  [label="sesi_pengambilan · polling\nkejadian · versi_kejadian\npayload_ditolak", shape=cylinder, fillcolor="#d1fadf"];
+    q   [label="v_versi_terbaru\nq1 · q2 · q3\nstatistik_latensi · ringkasan_sesi", fillcolor="#d1fadf"];
+    fn -> tb -> q;
+  }
+  dash  [label="Dashboard (Flask)\n• status sumber & polling terakhir\n• Q1 / Q2 / Q3\n• latensi, duplikat, ditolak\n• auto-refresh 30 dtk", fillcolor="#fce7f6"];
+  user  [label="Tim analis", shape=ellipse, fillcolor="#ffffff"];
+  usgs -> kol [label="HTTPS GET"];
+  kol -> mentah [label="--simpan-mentah", style=dashed];
+  mentah -> kol [label="mode replay", style=dashed];
+  uji -> kol [label="mode uji", style=dashed];
+  kol -> fn [label="per fitur (JSONB)\n1 transaksi / polling"];
+  q -> dash [label="SELECT"];
+  dash -> user;
+}
